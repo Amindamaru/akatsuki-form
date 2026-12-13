@@ -29,7 +29,8 @@
   .baris-atas { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .no { font-weight: 600; font-size: 13px; color: var(--muted); }
   .hapus { background: none; border: none; color: var(--danger); font-size: 13px; padding: 2px 4px; }
-  .grid { display: grid; grid-template-columns: 1fr 1.2fr 1.6fr; gap: 6px; margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; margin-top: 6px; }
+  .ketb { margin-top: 6px; }
   .jumlah { text-align: right; font-weight: 600; margin-top: 6px; }
   .tambah { width: 100%; padding: 11px; border: 1px dashed var(--accent); border-radius: 10px;
             background: none; color: var(--accent); font: inherit; font-weight: 600; margin-bottom: 12px; }
@@ -43,14 +44,14 @@
 </head>
 <body>
 <div id="app">
-  <h1>🧾 Tagih jasa</h1>
-  <p class="hint" id="sapa">Isi pekerjaan yang sudah selesai. Tarif diisi sendiri, nanti diperiksa pemilik.</p>
+  <h1>🧾 Tagihan jasa / barang</h1>
+  <p class="hint" id="sapa">Isi barang / jasa yang sudah selesai. Belum tahu harganya? Isi 0, nanti pemilik yang menentukan.</p>
 
   <div class="kotak">
     <label for="tgl">Tanggal kerja</label>
     <input type="date" id="tgl">
     <div style="height:8px"></div>
-    <label for="ket">Proyek / lokasi / catatan</label>
+    <label for="ket">Proyek / lokasi (opsional)</label>
     <textarea id="ket" rows="2" maxlength="120" placeholder="mis. Reset Ezviz kantor PUPR"></textarea>
   </div>
 
@@ -86,7 +87,7 @@
   const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u && u.first_name) {
     document.getElementById("sapa").textContent =
-      "Halo " + u.first_name + ". Isi pekerjaan yang sudah selesai. Tarif diisi sendiri, nanti diperiksa pemilik.";
+      "Halo " + u.first_name + ". Isi barang / jasa yang sudah selesai. Belum tahu harganya? Isi 0, nanti pemilik yang menentukan.";
   }
   const hariIni = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   document.getElementById("tgl").value = hariIni;
@@ -97,17 +98,17 @@
     el.className = "kotak baris";
     el.innerHTML =
       '<div class="baris-atas"><span class="no"></span><button class="hapus" type="button">Hapus</button></div>' +
-      '<input class="pek" maxlength="80" placeholder="Pekerjaan, mis. Reset & setting kamera">' +
+      '<input class="pek" maxlength="80" placeholder="Barang / jasa, mis. pasang kamera">' +
       '<div class="grid">' +
       '  <div><label>Qty</label><input class="qty" inputmode="decimal" placeholder="1"></div>' +
-      '  <div><label>Satuan</label><input class="sat" maxlength="15" placeholder="kamera"></div>' +
-      '  <div><label>Tarif / satuan</label><input class="tarif" inputmode="numeric" placeholder="20000"></div>' +
+      '  <div><label>Harga satuan</label><input class="tarif" inputmode="numeric" placeholder="50000"></div>' +
       '</div>' +
+      '<div class="ketb"><label>Keterangan</label><input class="ketr" maxlength="80" placeholder="mis. dapur / cakra x 1, mataram x 2"></div>' +
       '<div class="jumlah">Rp0</div>';
     el.querySelector(".hapus").onclick = () => { el.remove(); hitung(); };
     el.querySelector(".tarif").addEventListener("input", e => {
       const n = angka(e.target.value);
-      e.target.value = n ? n.toLocaleString("id-ID") : "";
+      e.target.value = n ? n.toLocaleString("id-ID") : (/\d/.test(e.target.value) ? "0" : "");
       hitung();
     });
     el.querySelectorAll("input").forEach(i => i.addEventListener("input", hitung));
@@ -121,7 +122,8 @@
       el,
       pek: el.querySelector(".pek").value.trim(),
       qty: Number(String(el.querySelector(".qty").value).replace(",", ".")) || 0,
-      sat: el.querySelector(".sat").value.trim(),
+      ket: el.querySelector(".ketr").value.trim(),
+      tarifIsi: el.querySelector(".tarif").value.trim() !== "",
       tarif: angka(el.querySelector(".tarif").value),
     }));
   }
@@ -142,21 +144,21 @@
   function kirim() {
     const pesan = document.getElementById("pesan");
     pesan.textContent = "";
-    const baris = bacaBaris().filter(b => b.pek || b.qty || b.tarif);
+    const baris = bacaBaris().filter(b => b.pek || b.qty || b.tarifIsi || b.ket);
     let salah = false;
     baris.forEach(b => {
-      [[".pek", !b.pek], [".qty", !(b.qty > 0)], [".tarif", !(b.tarif > 0)]].forEach(([s, x]) => {
+      [[".pek", !b.pek], [".qty", !(b.qty > 0)], [".tarif", !b.tarifIsi]].forEach(([s, x]) => {
         b.el.querySelector(s).classList.toggle("salah", x);
         salah = salah || x;
       });
     });
-    if (!baris.length) { pesan.textContent = "Isi minimal satu pekerjaan."; return; }
-    if (salah) { pesan.textContent = "Lengkapi pekerjaan, qty, dan tarif yang bertanda merah."; return; }
+    if (!baris.length) { pesan.textContent = "Isi minimal satu baris."; return; }
+    if (salah) { pesan.textContent = "Lengkapi barang / jasa, qty, dan harga (boleh 0) yang bertanda merah."; return; }
     const data = {
-      v: 1,
+      v: 2,
       tgl: document.getElementById("tgl").value || hariIni,
       ket: document.getElementById("ket").value.trim().slice(0, 120),
-      r: baris.map(b => [b.pek.slice(0, 80), b.qty, b.sat.slice(0, 15), b.tarif]),
+      r: baris.map(b => [b.pek.slice(0, 80), b.qty, b.tarif, b.ket.slice(0, 80)]),
     };
     const teks = JSON.stringify(data);
     if (teks.length > 4000) { pesan.textContent = "Terlalu panjang — kurangi baris atau persingkat teks."; return; }
