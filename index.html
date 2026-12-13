@@ -66,7 +66,9 @@
 (function () {
   const tg = window.Telegram && window.Telegram.WebApp;
   // Tombol keyboard tidak menerima initData (aturan Telegram) -> deteksi lewat platform; identitas dicek bot dari pengirim web_app_data.
-  const diTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
+  const adaProxy = !!(window.TelegramWebviewProxy || (window.external && "notify" in window.external) || window.parent !== window);
+  const diTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown") ||
+    /tgWebApp/.test(location.hash + location.search) || adaProxy));
   const MAKS_BARIS = 25;
   const daftar = document.getElementById("daftar");
   const rp = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
@@ -74,7 +76,9 @@
 
   if (!diTelegram) {
     document.getElementById("app").innerHTML =
-      '<div class="luar">Halaman ini hanya bisa dipakai dari tombol <b>🧾 Tagih jasa</b> di chat bot Akatsuki.</div>';
+      '<div class="luar">Halaman ini hanya bisa dipakai dari tombol <b>🧾 Tagih jasa</b> di chat bot Akatsuki.</div>' +
+      '<div class="luar" style="font-size:11px;opacity:.6">diag: tg=' + !!tg + ' platform=' + (tg && tg.platform) +
+      ' versi=' + (tg && tg.version) + ' hash=' + (location.hash ? location.hash.slice(0, 60) : '-') + '</div>';
     return;
   }
   tg.ready();
