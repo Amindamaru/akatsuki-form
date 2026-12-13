@@ -65,7 +65,8 @@
 <script>
 (function () {
   const tg = window.Telegram && window.Telegram.WebApp;
-  const diTelegram = !!(tg && tg.initData);
+  // Tombol keyboard tidak menerima initData (aturan Telegram) -> deteksi lewat platform; identitas dicek bot dari pengirim web_app_data.
+  const diTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
   const MAKS_BARIS = 25;
   const daftar = document.getElementById("daftar");
   const rp = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
