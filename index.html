@@ -50,9 +50,6 @@
   <div class="kotak">
     <label for="tgl">Tanggal kerja</label>
     <input type="date" id="tgl">
-    <div style="height:8px"></div>
-    <label for="ket">Proyek / lokasi (opsional)</label>
-    <textarea id="ket" rows="2" maxlength="120" placeholder="mis. Reset Ezviz kantor PUPR"></textarea>
   </div>
 
   <div id="daftar"></div>
@@ -103,7 +100,7 @@
       '  <div><label>Qty</label><input class="qty" inputmode="decimal" placeholder="1"></div>' +
       '  <div><label>Harga satuan</label><input class="tarif" inputmode="numeric" placeholder="50000"></div>' +
       '</div>' +
-      '<div class="ketb"><label>Keterangan</label><input class="ketr" maxlength="80" placeholder="mis. dapur / cakra x 1, mataram x 2"></div>' +
+      '<div class="ketb"><label>Keterangan (proyek / lokasi)</label><input class="ketr" maxlength="80" placeholder="mis. PUPR dapur / cakra x 1, mataram x 2"></div>' +
       '<div class="jumlah">Rp0</div>';
     el.querySelector(".hapus").onclick = () => { el.remove(); hitung(); };
     el.querySelector(".tarif").addEventListener("input", e => {
@@ -157,7 +154,7 @@
     const data = {
       v: 2,
       tgl: document.getElementById("tgl").value || hariIni,
-      ket: document.getElementById("ket").value.trim().slice(0, 120),
+      ket: "",
       r: baris.map(b => [b.pek.slice(0, 80), b.qty, b.tarif, b.ket.slice(0, 80)]),
     };
     const teks = JSON.stringify(data);
