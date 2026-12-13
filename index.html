@@ -98,7 +98,7 @@
       '<input class="pek" maxlength="80" placeholder="Barang / jasa, mis. pasang kamera">' +
       '<div class="grid">' +
       '  <div><label>Qty</label><input class="qty" inputmode="decimal" placeholder="1"></div>' +
-      '  <div><label>Harga satuan</label><input class="tarif" inputmode="numeric" placeholder="50000"></div>' +
+      '  <div><label>Harga satuan</label><input class="tarif" inputmode="numeric" placeholder="kosong = 0"></div>' +
       '</div>' +
       '<div class="ketb"><label>Keterangan (proyek / lokasi)</label><input class="ketr" maxlength="80" placeholder="mis. PUPR dapur / cakra x 1, mataram x 2"></div>' +
       '<div class="jumlah">Rp0</div>';
@@ -144,13 +144,13 @@
     const baris = bacaBaris().filter(b => b.pek || b.qty || b.tarifIsi || b.ket);
     let salah = false;
     baris.forEach(b => {
-      [[".pek", !b.pek], [".qty", !(b.qty > 0)], [".tarif", !b.tarifIsi]].forEach(([s, x]) => {
+      [[".pek", !b.pek], [".qty", !(b.qty > 0)]].forEach(([s, x]) => {
         b.el.querySelector(s).classList.toggle("salah", x);
         salah = salah || x;
       });
     });
     if (!baris.length) { pesan.textContent = "Isi minimal satu baris."; return; }
-    if (salah) { pesan.textContent = "Lengkapi barang / jasa, qty, dan harga (boleh 0) yang bertanda merah."; return; }
+    if (salah) { pesan.textContent = "Lengkapi barang / jasa dan qty yang bertanda merah."; return; }
     const data = {
       v: 2,
       tgl: document.getElementById("tgl").value || hariIni,
