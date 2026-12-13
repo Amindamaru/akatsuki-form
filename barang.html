@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Minta Barang · Akatsuki</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --fg: var(--tg-theme-text-color, #1b1b1b);
+    --muted: var(--tg-theme-hint-color, #8a8a8a);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f6);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-fg: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #d93025);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px 12px 90px; background: var(--bg); color: var(--fg);
+         font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 18px; margin: 4px 0 2px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 3px; }
+  input, textarea { width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 8px;
+         background: var(--bg); color: var(--fg); font: inherit; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  input.salah { border-color: var(--danger); }
+  .kotak { background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .baris-atas { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .no { font-weight: 600; font-size: 13px; color: var(--muted); }
+  .hapus { background: none; border: none; color: var(--danger); font-size: 13px; padding: 2px 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; margin-top: 6px; }
+  .ketb { margin-top: 6px; }
+  .jumlah { text-align: right; font-weight: 600; margin-top: 6px; }
+  .tambah { width: 100%; padding: 11px; border: 1px dashed var(--accent); border-radius: 10px;
+            background: none; color: var(--accent); font: inherit; font-weight: 600; margin-bottom: 12px; }
+  .total { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700;
+           padding: 12px 10px; border-top: 2px solid var(--card); }
+  #kirim-cadangan { display: none; width: 100%; padding: 13px; border: none; border-radius: 10px;
+                    background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 700; }
+  #pesan { color: var(--danger); font-size: 13px; min-height: 18px; margin: 6px 0; }
+  .luar { padding: 30px 10px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>🛒 Minta barang</h1>
+  <p class="hint" id="sapa">Isi barang yang kamu butuhkan untuk pekerjaan. Pemilik akan menyetujui lalu menyiapkannya.</p>
+
+  <div class="kotak">
+    <label for="tgl">Dibutuhkan tanggal</label>
+    <input type="date" id="tgl">
+    <div class="ketb"><label for="ket">Untuk pekerjaan / lokasi</label>
+    <input id="ket" maxlength="120" placeholder="mis. pasang CCTV SPPG Monjok"></div>
+  </div>
+
+  <div id="daftar"></div>
+  <button class="tambah" id="tambah" type="button">➕ Tambah baris</button>
+
+  <div class="total"><span>Jumlah baris</span><span id="total">0</span></div>
+  <div id="pesan"></div>
+  <button id="kirim-cadangan" type="button">Kirim permintaan</button>
+</div>
+
+<script>
+(function () {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  // Tombol keyboard tidak menerima initData (aturan Telegram) -> deteksi lewat platform; identitas dicek bot dari pengirim web_app_data.
+  const adaProxy = !!(window.TelegramWebviewProxy || (window.external && "notify" in window.external) || window.parent !== window);
+  const diTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown") ||
+    /tgWebApp/.test(location.hash + location.search) || adaProxy));
+  const MAKS_BARIS = 25;
+  const daftar = document.getElementById("daftar");
+  const rp = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
+  const angka = s => Number(String(s || "").replace(/[^\d]/g, "")) || 0;
+
+  if (!diTelegram) {
+    document.getElementById("app").innerHTML =
+      '<div class="luar">Halaman ini hanya bisa dipakai dari tombol <b>🛒 Minta barang</b> di chat bot Akatsuki.</div>' +
+      '<div class="luar" style="font-size:11px;opacity:.6">diag: tg=' + !!tg + ' platform=' + (tg && tg.platform) +
+      ' versi=' + (tg && tg.version) + ' hash=' + (location.hash ? location.hash.slice(0, 60) : '-') + '</div>';
+    return;
+  }
+  tg.ready();
+  tg.expand();
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (u && u.first_name) {
+    document.getElementById("sapa").textContent =
+      "Halo " + u.first_name + ". Isi barang yang kamu butuhkan untuk pekerjaan. Pemilik akan menyetujui lalu menyiapkannya.";
+  }
+  const hariIni = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  document.getElementById("tgl").value = hariIni;
+
+  function tambahBaris() {
+    if (daftar.children.length >= MAKS_BARIS) return;
+    const el = document.createElement("div");
+    el.className = "kotak baris";
+    el.innerHTML =
+      '<div class="baris-atas"><span class="no"></span><button class="hapus" type="button">Hapus</button></div>' +
+      '<input class="pek" maxlength="80" placeholder="Nama barang, mis. konektor RJ45 / kabel UTP">' +
+      '<div class="grid">' +
+      '  <div><label>Qty</label><input class="qty" inputmode="decimal" placeholder="1"></div>' +
+      '  <div><label>Keterangan (opsional)</label><input class="ketr" maxlength="80" placeholder="mis. meter / merek / warna"></div>' +
+      '</div>';
+    el.querySelector(".hapus").onclick = () => { el.remove(); hitung(); };
+    el.querySelectorAll("input").forEach(i => i.addEventListener("input", hitung));
+    daftar.appendChild(el);
+    hitung();
+    el.querySelector(".pek").focus();
+  }
+
+  function bacaBaris() {
+    return Array.from(daftar.querySelectorAll(".baris")).map(el => ({
+      el,
+      pek: el.querySelector(".pek").value.trim(),
+      qty: Number(String(el.querySelector(".qty").value).replace(",", ".")) || 0,
+      ket: el.querySelector(".ketr").value.trim(),
+    }));
+  }
+
+  function hitung() {
+    let total = 0;
+    bacaBaris().forEach((b, i) => {
+      b.el.querySelector(".no").textContent = "Barang " + (i + 1);
+      if (b.pek) total += 1;
+    });
+    document.getElementById("total").textContent = total;
+    document.getElementById("tambah").style.display = daftar.children.length >= MAKS_BARIS ? "none" : "";
+    return total;
+  }
+
+  function kirim() {
+    const pesan = document.getElementById("pesan");
+    pesan.textContent = "";
+    const baris = bacaBaris().filter(b => b.pek || b.qty || b.ket);
+    let salah = false;
+    baris.forEach(b => {
+      [[".pek", !b.pek], [".qty", !(b.qty > 0)]].forEach(([s, x]) => {
+        b.el.querySelector(s).classList.toggle("salah", x);
+        salah = salah || x;
+      });
+    });
+    if (!baris.length) { pesan.textContent = "Isi minimal satu baris."; return; }
+    if (salah) { pesan.textContent = "Lengkapi nama barang dan qty yang bertanda merah."; return; }
+    const ket = document.getElementById("ket").value.trim();
+    if (!ket) { document.getElementById("ket").classList.add("salah"); pesan.textContent = "Isi untuk pekerjaan / lokasi apa."; return; }
+    document.getElementById("ket").classList.remove("salah");
+    const data = {
+      v: "b1",
+      tgl: document.getElementById("tgl").value || hariIni,
+      ket: ket.slice(0, 120),
+      r: baris.map(b => [b.pek.slice(0, 80), b.qty, b.ket.slice(0, 80)]),
+    };
+    const teks = JSON.stringify(data);
+    if (teks.length > 4000) { pesan.textContent = "Terlalu panjang — kurangi baris atau persingkat teks."; return; }
+    tg.showConfirm("Kirim permintaan " + baris.length + " barang?", ok => {
+      if (ok) tg.sendData(teks);
+    });
+  }
+
+  document.getElementById("tambah").onclick = tambahBaris;
+  if (tg.MainButton) {
+    tg.MainButton.setText("Kirim permintaan");
+    tg.MainButton.onClick(kirim);
+    tg.MainButton.show();
+  } else {
+    const b = document.getElementById("kirim-cadangan");
+    b.style.display = "block";
+    b.onclick = kirim;
+  }
+  tambahBaris();
+})();
+</script>
+</body>
+</html>
