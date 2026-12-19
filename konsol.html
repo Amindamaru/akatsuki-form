@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Konsol Admin</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-secondary-bg-color,#f4f5f7);--kartu:var(--tg-theme-bg-color,#fff);--teks:var(--tg-theme-text-color,#1d1f23);
+--redup:var(--tg-theme-hint-color,#6b7078);--garis:#d5d8dd;--hijau:#1f7a3f;--warn:#fff3cd}
+body{font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--teks)}
+header{padding:12px 14px 4px}header b{font-size:16px}header small{color:var(--redup);display:block;font-size:12px}
+.tabs{display:flex;gap:6px;padding:8px 12px;overflow-x:auto}
+.tabs span{background:var(--kartu);border:1px solid var(--garis);border-radius:16px;padding:5px 11px;font-size:13px;white-space:nowrap;cursor:pointer}
+.tabs .on{background:var(--teks);color:var(--kartu);border-color:var(--teks)}
+.item{background:var(--kartu);margin:8px 12px;border-radius:10px;padding:10px 12px;display:flex;gap:10px;border:1px solid var(--garis)}
+.item.pilih{outline:2px solid var(--hijau)}.item input{margin-top:3px;width:20px;height:20px;flex:none}
+.isi{flex:1;min-width:0}.t{font-size:12px;color:var(--redup);overflow-wrap:anywhere}.n{font-weight:600;font-size:15px;margin:2px 0}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--bg);margin-right:4px;display:inline-block}
+.warn{background:var(--warn);color:#7a5a00}.ok{background:#d9f2e1;color:#1f5a33}
+.bar{position:sticky;bottom:0;background:var(--kartu);border-top:1px solid var(--garis);padding:10px 12px;display:flex;gap:8px}
+.bar button{flex:1;padding:11px;border-radius:8px;border:0;font-size:14px;cursor:pointer}
+.b-ok{background:var(--hijau);color:#fff}.b-no{background:#f8d7da;color:#842029}.b-sem{background:var(--bg);color:var(--teks)}
+button:disabled{opacity:.45}.kosong{text-align:center;color:var(--redup);padding:40px 16px}
+</style></head><body>
+<header><b>Antrian persetujuan</b><small id="info">memuat…</small></header>
+<div class="tabs" id="tabs"></div>
+<div id="daftar"><div class="kosong">Memuat antrian…</div></div>
+<div class="bar">
+  <button class="b-sem" id="semua">Pilih semua</button>
+  <button class="b-no" id="tolak" disabled>❌ Tolak 0</button>
+  <button class="b-ok" id="setuju" disabled>✅ Approve 0</button>
+</div>
+<script>
+// Konsol Admin v k1 (19 Des 2026). Baca: Apps Script (initData diperiksa). Tulis: sendData -> bot Pi -> ubah_status.
+const API = 'https://script.google.com/macros/s/AKfycbw38X2ZYLuyXf0pikKZzRJ3iEnbMtM1Y04gjmuICVkSZPXuOJVQ4YjBTUDEYmIxRJyQng/exec';
+const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+let data = [], filter = 'Semua', pilih = new Set();
+const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function seg(k){ const m = (k.narasi||'').match(/#(kasbon KB-\d+|tagihan TG-\d+)/); return m ? m[1] : ''; }
+function jenisTab(k){ const s = seg(k); return s.startsWith('kasbon') ? 'KB' : s.startsWith('tagihan') ? 'TG' : 'Kartu'; }
+function tampil(){
+  const tabs = ['Semua','Kartu','KB','TG','PENDING','APPROVED'];
+  const hit = t => t==='Semua' ? data.length : ['PENDING','APPROVED'].includes(t) ? data.filter(k=>k.status===t).length : data.filter(k=>jenisTab(k)===t).length;
+  document.getElementById('tabs').innerHTML = tabs.map(t => `<span class="${t===filter?'on':''}" data-t="${t}">${t} ${hit(t)}</span>`).join('');
+  const isi = data.filter(k => filter==='Semua' || k.status===filter || jenisTab(k)===filter);
+  document.getElementById('daftar').innerHTML = isi.length ? isi.map(k => {
+    const s = seg(k), cek = (k.narasi||'').match(/cek: [^|]+/);
+    return `<label class="item ${pilih.has(k.id)?'pilih':''}"><input type="checkbox" data-id="${k.id}" ${pilih.has(k.id)?'checked':''}>
+    <div class="isi"><div><span class="tag">#${k.id}</span><span class="tag ${k.status==='APPROVED'?'ok':''}">${k.status}</span><span class="tag">${esc(k.jenis)}</span>
+    ${s?`<span class="tag">#${esc(s)}</span>`:''}${cek?`<span class="tag warn">⚠️ ${esc(cek[0])}</span>`:''}</div>
+    <div class="n">${esc(k.nama)} · ${rp(k.nominal)}</div>
+    <div class="t">${esc(k.tgl)} · Dr ${esc(k.dr.join(', '))} / Cr ${esc(k.cr.join(', '))}</div></div></label>`;
+  }).join('') : '<div class="kosong">Tidak ada kartu menunggu 🎉</div>';
+  const n = pilih.size;
+  document.getElementById('setuju').textContent = `✅ Approve ${n}`; document.getElementById('setuju').disabled = !n;
+  document.getElementById('tolak').textContent = `❌ Tolak ${n}`; document.getElementById('tolak').disabled = !n;
+}
+document.getElementById('tabs').onclick = e => { const t = e.target.dataset.t; if (t){ filter = t; tampil(); } };
+document.getElementById('daftar').onchange = e => { const id = Number(e.target.dataset.id); if (!id) return;
+  e.target.checked ? pilih.add(id) : pilih.delete(id); tampil(); };
+document.getElementById('semua').onclick = () => {
+  const isi = data.filter(k => filter==='Semua' || k.status===filter || jenisTab(k)===filter);
+  const semua = isi.every(k => pilih.has(k.id)); isi.forEach(k => semua ? pilih.delete(k.id) : pilih.add(k.id)); tampil(); };
+function kirim(aksi){
+  const ids = [...pilih]; const tot = data.filter(k=>pilih.has(k.id)).reduce((a,k)=>a+Number(k.nominal||0),0);
+  tg.showConfirm(`${aksi==='ok'?'Approve':'Tolak'} ${ids.length} kartu (${rp(tot)})?`, ok => {
+    if (ok) tg.sendData(JSON.stringify({v: 'k1', a: aksi, id: ids})); });
+}
+document.getElementById('setuju').onclick = () => kirim('ok');
+document.getElementById('tolak').onclick = () => kirim('tolak');
+fetch(API + '?initData=' + encodeURIComponent(tg.initData || '')).then(r => r.json()).then(j => {
+  if (!j.ok) throw new Error(j.error || 'gagal');
+  data = j.kartu; document.getElementById('info').textContent = `${data.length} kartu · dimuat ${new Date(j.waktu).toLocaleTimeString('id-ID')}`; tampil();
+}).catch(e => { document.getElementById('daftar').innerHTML = `<div class="kosong">⚠️ ${esc(e.message)}</div>`;
+  document.getElementById('info').textContent = 'gagal memuat'; });
+</script></body></html>
