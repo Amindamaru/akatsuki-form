@@ -69,7 +69,7 @@ function kirim(aksi){
 document.getElementById('setuju').onclick = () => kirim('ok');
 document.getElementById('tolak').onclick = () => kirim('tolak');
 fetch(API + '?initData=' + encodeURIComponent(tg.initData || '')).then(r => r.json()).then(j => {
-  if (!j.ok) throw new Error(j.error || 'gagal');
+  if (!j.ok) throw new Error((j.error || 'gagal') + (j.alasan ? ' — ' + j.alasan : '') + (j.kunci ? ' [' + j.kunci + ']' : ''));
   data = j.kartu; document.getElementById('info').textContent = `${data.length} kartu · dimuat ${new Date(j.waktu).toLocaleTimeString('id-ID')}`; tampil();
 }).catch(e => { document.getElementById('daftar').innerHTML = `<div class="kosong">⚠️ ${esc(e.message)}</div>`;
   document.getElementById('info').textContent = 'gagal memuat'; });
